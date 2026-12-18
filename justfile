@@ -21,9 +21,10 @@ term_fallback := 'infocmp \$TERM >/dev/null 2>&1 || export TERM=xterm-256color;'
 
 # List the commands
 default:
-    @just --list
+    @just --list --unsorted
 
-# Launch from the template. Version: spot (test runs; AWS can take the instance back) or on-demand (full runs), or a template version number. Types: r5d.xlarge for a few tiles, r5d.24xlarge for all.
+# Version: spot (test runs; AWS can take the instance back), on-demand (full runs), or a template version number.
+# Launch an instance: r5d.xlarge for a few tiles, r5d.24xlarge for all
 launch version="spot" type="r5d.xlarge":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -63,7 +64,8 @@ launch version="spot" type="r5d.xlarge":
     echo "/var/lib/cloud/instance/boot-finished exists when it's done."
     echo "When finished: just terminate $id"
 
-# Launch, set up `ssh cfm`, then build a carbon-budget branch and open the container. Version and type as for launch.
+# Launches, sets up `ssh cfm`, then builds a carbon-budget branch and opens the container. Version and type as for launch.
+# Launch, then build and open a branch
 up branch version="spot" type="r5d.xlarge":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -74,7 +76,9 @@ up branch version="spot" type="r5d.xlarge":
     {{just_executable()}} ssh-config
     {{just_executable()}} container {{quote(branch)}}
 
-# Set up `ssh cfm` (also scp, rsync, VS Code) over SSM for an instance. Rerun for each new instance.
+# Works for scp, rsync and VS Code too, all over SSM. Rerun for each new instance. Without an ID, uses your newest
+# instance from `just launch`.
+# Set up `ssh cfm` for an instance
 ssh-config id="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -133,7 +137,9 @@ ssh-config id="":
     fi
     echo "Connect with: ssh cfm"
 
-# Check out a branch, build the Docker image, and open the container, in screen on the instance (`just attach` to get back).
+# Checks out the branch, builds the Docker image and opens the container, in screen on the instance (`just attach`
+# to get back).
+# Build a branch and open the container
 container branch:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -170,11 +176,13 @@ container branch:
     ssh -t cfm "{{term_fallback}} screen -S {{session}} bash ~/{{session}}.sh {{quote(branch)}}" \
       || { echo "Disconnected. The session keeps running; reattach with: just attach"; exit 1; }
 
-# Reattach to the screen session from `just container` (e.g. after the connection drops).
+# E.g. after the connection drops.
+# Reattach to the container's screen
 attach:
     ssh -t cfm "{{term_fallback}} screen -d -r {{session}}" || echo "No {{session}} session to reattach to. Start one with: just container <branch>"
 
-# Open a shell on the instance. Without an ID, uses your newest instance from `just launch`.
+# Without an ID, uses your newest instance from `just launch`.
+# Open a shell on the instance
 connect id="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -182,7 +190,9 @@ connect id="":
     echo "Connecting to $id. Sessions start as ssm-user; run 'sudo su - ec2-user' to get to ~/carbon-budget."
     aws ssm start-session --target "$id"
 
-# Terminate the instance (asks first). Without an ID, uses your newest instance from `just launch`. Only terminates instances named carbon-flux-model-<your username>.
+# Asks first. Without an ID, uses your newest instance from `just launch`. Only terminates instances named
+# carbon-flux-model-<your username>.
+# Terminate the instance
 terminate id="":
     #!/usr/bin/env bash
     set -euo pipefail
